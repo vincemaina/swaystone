@@ -158,6 +158,7 @@ window#waybar > box {
  * drawing borders around windows cannot. */
 #custom-arch-logo,
 #custom-caffeine,
+#custom-workspace-mode,
 #cpu,
 #memory,
 #pulseaudio,
@@ -224,6 +225,9 @@ window#waybar > box {
  * sizes the halo reached well past the glyph and neighbouring readouts bled
  * into each other on a bar only 34 pixels tall; the point of the effect is
  * that the text looks lit, which needs the light to stay where the text is. */
+/* The floating-workspace glyph only exists while it means something, so it
+ * wears the accent rather than escalating from a muted resting colour. */
+#custom-workspace-mode { color: @accent; {{ if $glow }} text-shadow: 0 0 3px @accent;{{ end }} }
 #custom-caffeine { color: @muted;   {{ if $glow }} text-shadow: 0 0 3px @muted;{{ end }} }
 #cpu            { color: @info;     {{ if $glow }} text-shadow: 0 0 3px @info;{{ end }} }
 #memory         { color: @secondary;{{ if $glow }} text-shadow: 0 0 3px @secondary;{{ end }} }
@@ -322,6 +326,7 @@ window#waybar > box {
  * something - it just is not there when you are only reading. Dark text on the
  * module's own colour, which is the inverse of the resting state. */
 #custom-caffeine:hover,
+#custom-workspace-mode:hover,
 #cpu:hover,
 #memory:hover,
 #pulseaudio:hover,
@@ -345,6 +350,7 @@ window#waybar > box {
 }
 
 #custom-caffeine:hover { background: @surface_alt; color: @text; }
+#custom-workspace-mode:hover { background: @accent; }
 #cpu:hover            { background: @info; }
 #memory:hover         { background: @secondary; }
 #pulseaudio:hover     { background: @ok; }

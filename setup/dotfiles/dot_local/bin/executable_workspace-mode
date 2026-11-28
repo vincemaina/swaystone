@@ -1,0 +1,182 @@
+#!/usr/bin/env python3
+# requires: python3 swaymsg
+
+"""Choose, per workspace, whether new windows tile or float.
+
+    workspace-mode            toggle the focused workspace (what $mod+Ctrl+space runs)
+    workspace-mode --current  print the focused workspace's mode: tiling or floating
+    workspace-mode --list     every workspace currently in floating mode
+    workspace-mode watch      float new windows on floating workspaces (the unit runs this)
+    workspace-mode --bar      the waybar feed: one JSON line per change
+
+WHY THIS EXISTS
+
+Sway has no setting for "new windows on this workspace float". It has
+per-window floating ($mod+Shift+space) and per-application rules
+(40-window-rules.conf), and neither fits a workspace given over to something
+like Reaper, whose plugin windows arrive as ordinary top-level windows and
+tile. TASK-202.
+
+HOW
+
+A workspace in floating mode is a line in ~/.local/state/workspace-modes,
+keyed by workspace name, so the choice outlives a sway restart. `watch`
+subscribes to sway's window events and floats each new window that lands on a
+listed workspace - after the fact, the way autotiling acts on focus, because
+sway offers no hook that runs before a window is placed. Only NEW windows
+are affected: switching a workspace's mode leaves what is already there alone,
+and floating mode never tiles anything, so per-app rules still apply on top.
+
+The bar is told by a sway tick event rather than by polling or a signal: the
+toggle sends one, `--bar` is subscribed to ticks and workspace focus, and a
+tick subscription also delivers an event the moment it starts, which is what
+gives the bar its first reading.
+"""
+
+import json
+import os
+import subprocess
+import sys
+
+STATE = os.path.join(
+    os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"),
+    "workspace-modes",
+)
+TICK = "workspace-mode"
+# nf-fa-window_restore, by codepoint per CLAUDE.md's Nerd Font rule.
+GLYPH = ""
+
+
+def die(msg):
+    print(f"workspace-mode: {msg}", file=sys.stderr)
+    sys.exit(1)
+
+
+def swaymsg(*args):
+    out = subprocess.run(["swaymsg", "-r", *args], capture_output=True, text=True)
+    if out.returncode != 0:
+        die(f"swaymsg {' '.join(args)} failed: {out.stderr.strip() or out.stdout.strip()}")
+    return out.stdout
+
+
+def floating_workspaces():
+    try:
+        with open(STATE) as f:
+            return {line.strip() for line in f if line.strip()}
+    except FileNotFoundError:
+        return set()
+
+
+def save(names):
+    os.makedirs(os.path.dirname(STATE), exist_ok=True)
+    tmp = STATE + ".tmp"
+    with open(tmp, "w") as f:
+        for name in sorted(names):
+            f.write(name + "\n")
+    os.replace(tmp, STATE)
+
+
+def focused_workspace():
+    for ws in json.loads(swaymsg("-t", "get_workspaces")):
+        if ws.get("focused"):
+            return ws["name"]
+    die("sway reports no focused workspace")
+
+
+def workspace_of(con_id):
+    """The name of the workspace holding container con_id, or None."""
+    def walk(node, ws):
+        if node.get("type") == "workspace":
+            ws = node.get("name")
+        if node.get("id") == con_id:
+            return ws
+        for child in node.get("nodes", []) + node.get("floating_nodes", []):
+            found = walk(child, ws)
+            if found is not None:
+                return found
+        return None
+    return walk(json.loads(swaymsg("-t", "get_tree")), None)
+
+
+def mode(name):
+    return "floating" if name in floating_workspaces() else "tiling"
+
+
+def toggle():
+    name = focused_workspace()
+    names = floating_workspaces()
+    names.symmetric_difference_update({name})
+    save(names)
+    swaymsg("-t", "send_tick", TICK)
+
+
+def subscribe(events):
+    """Yield sway events of the given kinds until sway goes away."""
+    proc = subprocess.Popen(
+        ["swaymsg", "-r", "-t", "subscribe", "-m", json.dumps(events)],
+        stdout=subprocess.PIPE, text=True,
+    )
+    for line in proc.stdout:
+        line = line.strip()
+        if line:
+            yield json.loads(line)
+    # swaymsg exits when sway does. Exiting non-zero lets the unit's
+    # Restart=always, or waybar's restart-interval, bring this back.
+    sys.exit(proc.wait() or 1)
+
+
+def watch():
+    for event in subscribe(["window"]):
+        if event.get("change") != "new":
+            continue
+        con = event.get("container") or {}
+        # A for_window rule may already have floated it; nothing to do then.
+        if con.get("type") == "floating_con":
+            continue
+        ws = workspace_of(con.get("id"))
+        if ws is not None and ws in floating_workspaces():
+            subprocess.run(["swaymsg", f"[con_id={con['id']}] floating enable"],
+                           capture_output=True)
+
+
+def bar_line():
+    name = focused_workspace()
+    if mode(name) == "floating":
+        return {"text": GLYPH, "class": "floating",
+                "tooltip": f"Workspace {name}: new windows float. Click to tile them again."}
+    # Empty text hides the module: tiling is the normal state and says nothing.
+    return {"text": "", "class": "tiling", "tooltip": ""}
+
+
+def bar():
+    last = None
+    for event in subscribe(["workspace", "tick"]):
+        if "payload" in event and not event.get("first") and event["payload"] != TICK:
+            continue
+        line = json.dumps(bar_line())
+        if line != last:
+            print(line, flush=True)
+            last = line
+
+
+def main(argv):
+    arg = argv[0] if argv else "toggle"
+    if arg == "toggle":
+        toggle()
+    elif arg == "--current":
+        print(mode(focused_workspace()))
+    elif arg == "--list":
+        for name in sorted(floating_workspaces()):
+            print(name)
+    elif arg == "watch":
+        watch()
+    elif arg == "--bar":
+        bar()
+    elif arg in ("-h", "--help"):
+        print(__doc__.split("\n\n")[1])
+    else:
+        die(f"unknown argument '{arg}'. Try --help.")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

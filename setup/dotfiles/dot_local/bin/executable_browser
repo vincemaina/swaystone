@@ -146,9 +146,11 @@ case "${1:-}" in
         #
         # A LAUNCH IS A WINDOW, NOT A TAB, AND FIREFOX NEEDS TELLING
         #
-        # sway/config states that invariant and 40-window-rules.conf depends on
-        # it - the browser rule floats and sizes a window, and a launch that
-        # only added a tab to an existing one would appear to do nothing at all.
+        # sway/config states that invariant. A launch that only added a tab to
+        # an existing window would appear to do nothing at all - more so once
+        # the window is tiled somewhere else (TASK-201 stopped browsers
+        # floating, so there is no new window in the middle of the screen to
+        # see either).
         # qutebrowser gets there through `new_instance_open_target` in its own
         # config, and vimb is one process per invocation already. firefox is the
         # one that defaults the other way, so it is asked here.
