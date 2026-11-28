@@ -18,6 +18,8 @@
 //
 //   arch-logo     opens the power menu: log out, restart, suspend, power off
 //   workspaces    switch to it
+//   custom/workspace-mode  only shown while the focused workspace is in
+//                 floating mode; switches it back to tiling - TASK-202
 //   notifications open the notification centre (dismiss / restore / DND)
 //   focus-timer   the timer menu: stop it, or skip to the next phase
 //   clock         a calendar, three months, toggled
@@ -71,7 +73,7 @@
     "position": "top",
     "spacing": {{ round (mulf 4.0 $scale) 0 }},
 
-    "modules-left": ["custom/arch-logo", "sway/workspaces", "sway/mode", "sway/scratchpad", "custom/notifications", "custom/focus-timer"],
+    "modules-left": ["custom/arch-logo", "sway/workspaces", "custom/workspace-mode", "sway/mode", "sway/scratchpad", "custom/notifications", "custom/focus-timer"],
     "modules-center": ["clock", "mpris"],
     // bluetooth sits next to network because they are the two radios, and it is
     // the only module here that is usually absent entirely - see its own block
@@ -243,6 +245,19 @@
     // warning when caffeinated - and a timed session additionally shows the
     // time left as text, which is what tells it apart from an indefinite
     // one at a glance.
+    // Whether new windows on the focused workspace float - $mod+Ctrl+space.
+    // Continuous rather than polled: the helper is subscribed to sway's
+    // workspace and tick events and prints a line only when the answer
+    // changes, and it prints empty text for tiling so the module vanishes in
+    // the normal state. restart-interval brings it back if sway restarts under
+    // it, since its subscription ends with sway. TASK-202.
+    "custom/workspace-mode": {
+        "exec": "{{ .chezmoi.homeDir }}/.local/bin/workspace-mode --bar",
+        "return-type": "json",
+        "restart-interval": 2,
+        "on-click": "{{ .chezmoi.homeDir }}/.local/bin/workspace-mode"
+    },
+
     "custom/caffeine": {
         "exec": "{{ .chezmoi.homeDir }}/.local/bin/caffeinate --bar",
         "return-type": "json",

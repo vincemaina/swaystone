@@ -51,7 +51,7 @@ Not everything tiles. A window can be **floating** instead - positioned and
 sized freely, drawn over the tiled windows rather than taking a share of
 them. This desktop floats a window by rule for anything meant to be
 glanced at and closed rather than worked in: image viewers, the file
-explorer, the browser, dialogs, the small windows the bar opens (the
+explorer, dialogs, the small windows the bar opens (the
 calendar, `btop`, `nmtui`), and the shortcut panel - which floats the same
 way but is reached from the keyboard rather than by clicking anything on
 the bar.
@@ -67,6 +67,29 @@ something bigger without aiming at anything. `$mod+Shift+equal` and
 [The keyboard](03-the-keyboard.md). A single tiled window with no neighbour
 has nothing to shrink to make room, so the gesture correctly does nothing
 there.
+
+### Floating workspaces
+
+`$mod+Ctrl+space` asks the same question of a whole workspace: should windows
+opened **here**, from now on, tile or float? Switch a workspace to floating
+mode and every window opened on it afterwards floats - useful for an
+application that throws out many small windows, such as an audio editor's
+plugin windows, which would otherwise each claim a tile. Shift is this
+window, Ctrl is this workspace.
+
+Three things to know about it:
+
+- **Only new windows follow the mode.** Switching leaves the windows already
+  on the workspace where they are; use `$mod+Shift+space` on those.
+- **It is remembered per workspace**, by name, across logins. Workspace 4
+  stays a floating workspace until you switch it back.
+- **The bar shows it.** A window glyph appears beside the workspace buttons
+  while the focused workspace is in floating mode, and clicking it switches
+  the workspace back to tiling. `workspace-mode --list` names every workspace
+  currently floating.
+
+Windows that a rule already floats still float on a tiling workspace; the
+mode only ever adds floating, never removes it.
 
 ### Fullscreen
 
@@ -130,6 +153,7 @@ to right as the bar itself is laid out.
 | --- | --- | --- |
 | Arch logo | A small Arch Linux mark, coloured with the theme's accent | Opens the [power menu](#power) |
 | Workspaces | Every workspace, current one highlighted | Switch to the one clicked |
+| Floating workspace | A window glyph while the focused workspace is in [floating mode](#floating-workspaces), hidden otherwise | Switches the workspace back to tiling |
 | Mode | The active binding mode's name (for example "resize") while one is active | - |
 | Scratchpad | How many windows are stashed, hidden when there are none | `scratchpad show` - brings one back |
 | Notifications (bell) | Count of notifications you have not yet seen, hidden at zero | Opens the notification centre and marks everything seen |

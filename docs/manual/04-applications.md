@@ -249,7 +249,8 @@ it is what the system default-application mapping already says.
 Every launch gives you a new window, the same as `$mod+e` for the file
 manager and `$mod+Return` for the terminal. Reaching a window you already
 have open is what window switching is for, not what the launch key does. The
-window floats and opens at 1500×900.
+window tiles, like any window you work in; float it with `$mod+Shift+space`,
+or open it on a [floating workspace](02-the-desktop.md#floating-workspaces).
 
 That is not firefox's own default, which adds a *tab* to whichever window you
 used last and raises it — easy to mistake for the key doing nothing at all.

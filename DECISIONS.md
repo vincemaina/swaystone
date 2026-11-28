@@ -5019,6 +5019,84 @@ and found wanting — not the possibility alone.
 
 ---
 
+## Floating is chosen per workspace, and browsers tile
+
+**Decision:** `$mod+Ctrl+space` switches the focused workspace between tiling
+and floating mode; on a floating workspace every *new* window floats.
+`~/.local/bin/workspace-mode` holds the toggle, the watcher and the bar feed,
+and the watcher runs as `workspace-mode.service`, wanted by
+`wayland-session@sway.target`. Separately, the browsers lost their floating
+rules and tile like any window you work in. TASK-201, TASK-202.
+
+### Why
+
+Sway answers "should this float?" per window (`$mod+Shift+space`) or per
+application (`40-window-rules.conf`), and some work wants it per *place*.
+The case that raised it is Reaper: its plugin windows are ordinary top-level
+windows, so they tile, each claiming a share of the screen. A rule for them
+would need their exact title patterns and would cover one program; a
+floating workspace covers any program put there. This is the one part of
+COSMIC's model that was actually wanted — see "No second desktop beside
+Sway" for why the rest was not.
+
+**After the fact, because sway offers nothing earlier.** There is no hook
+that runs before a window is placed, and no `for_window` criterion for
+"whatever workspace has been marked floating". So the watcher subscribes to
+sway's window events and floats a new window once it exists, which is
+exactly how autotiling already works. A window spends one IPC round trip
+tiled before it floats.
+
+**The state is a file, keyed by workspace name** —
+`~/.local/state/workspace-modes`, one floating workspace per line — so
+"workspace 4 is where Reaper goes" survives a restart. It is not in
+`chezmoi.toml`: nothing templates it, and it is read on every new window.
+
+**The bar has to show it.** A mode that changes what happens to every window
+and is invisible is exactly this repository's characteristic bug. The module
+prints nothing on a tiling workspace and the accent-coloured window glyph on
+a floating one, and its click switches back. It is told by a sway *tick*
+event that the toggle sends, rather than by polling or a waybar signal; a
+tick subscription also delivers one event at once, which gives the bar its
+first reading.
+
+**Browsers tile.** They floated at 1500x900 because the explorers did, and a
+browser is a window you work in — the window-rules file's own definition of
+what tiling is for.
+
+### Trade-off
+
+**Only new windows follow the mode.** Switching a workspace leaves what is
+already there alone. Re-laying out a full workspace on a keypress would be
+the surprising version; `$mod+Shift+space` handles the windows already open.
+
+**Floating mode only ever adds floating.** On a tiling workspace nothing
+changes, so per-app rules keep working everywhere and no window can be
+tiled against its rule.
+
+**Keyed by name**, so renaming a floating workspace leaves an orphan line in
+the state file. Harmless, and `workspace-mode --list` shows it.
+
+**One more session process**, a Python interpreter idling on a pipe, and one
+more in the bar.
+
+### Alternatives considered
+
+**A rule for Reaper's plugin windows.** Still possible if the mode turns out
+not to suit Reaper, but it fixes one program and needs that program's
+window titles to stay stable.
+
+**Runtime `for_window` rules added by the toggle.** Sway cannot remove one
+without a `reload`, which re-reads the whole config, so switching back would
+be expensive and would discard any runtime state.
+
+**The pre-existing sway "floating window over fullscreen" behaviour** was
+asked about in the same conversation and is unchanged. A fullscreen window
+covers floating windows on its workspace; only dialogs belonging to the
+fullscreen application are shown (`popup_during_fullscreen smart`, the
+default).
+
+---
+
 # Guiding principle
 
 When evaluating future changes, prefer the option that best preserves this balance:
