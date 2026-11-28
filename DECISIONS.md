@@ -4922,6 +4922,103 @@ second window, kept in sync by hand, that cannot be edited.
 
 ---
 
+## No second desktop beside Sway
+
+**Decision:** Do not add a second, more conventional desktop (labwc, LXQt,
+XFCE, COSMIC) as a selectable session. Sway stays the only desktop; a VM
+session is the only other entry at the login screen. TASK-32.
+
+### Why
+
+The question was what a stacking desktop would *gain*, and the honest list is
+short. The concrete situations where a tiling layout is the wrong tool:
+
+- a small window kept on top of a large one — a video, a reference image, a
+  calculator;
+- mouse-first work: dragging windows about, dragging files between them,
+  sizing several windows by eye;
+- someone else using the machine, who expects windows to behave like
+  windows elsewhere.
+
+Every one of those is already available inside Sway. Any window floats with
+`$mod+Shift+space` (`sway-toggle-floating`), `$mod` + drag moves it, `$mod` +
+right-drag resizes it from anywhere inside, and the scratchpad
+(`$mod+Ctrl+Shift+minus` to stash, `$mod+Ctrl+minus` to summon) keeps one on
+top. A workspace
+whose windows are all floating *is* a stacking desktop, at no cost. The
+"basic things" a desktop environment bundles — a bar, notifications, a
+launcher, a file manager, locking, Bluetooth and power menus, a polkit agent —
+are already here as separate parts.
+
+What Sway genuinely cannot do is listed, with evidence, in the
+`sway-capability-limits` skill: blur, shadows, rounding, animations, an
+overview, title-bar buttons, workspaces spanning displays, and HiDPI for
+XWayland clients. A second session would mostly *not* fix those. labwc and
+LXQt add title-bar buttons, a desktop menu and settings windows, and none of
+the effects or an overview. The candidate that has the effects and an overview
+is niri, and that is a replacement question already decided in
+"Sway stays, and niri is the thing to try when there is hardware to try it
+on" (TASK-31) — not a second desktop.
+
+**Memory was never the argument.** A session that is not chosen at login
+starts nothing, so a second desktop costs disk and upkeep, not RAM.
+
+### Trade-off
+
+Measured on this machine by resolving each candidate against the installed
+system (`pacman -Sp --print-format '%n'`) and summing `Installed Size` from
+`pacman -Si` for the packages that would actually be added:
+
+| Candidate | New packages | Added on disk |
+| --- | ---: | ---: |
+| `labwc` | 2 | 0.8 MiB |
+| `xfce4` group | 27 | 90.5 MiB |
+| `lxqt` group + `labwc` | 47 | 150.0 MiB |
+| `cosmic` group | 52 | 958.2 MiB |
+| `niri` + `xwayland-satellite` (for comparison) | 2 | 30.1 MiB |
+
+The disk is not what decides it — labwc is under a megabyte. What decides it
+is everything that would have to be duplicated to keep a second session
+looking deliberate rather than visibly unfinished:
+
+- **Theming.** `themes.toml` reaches Sway, Waybar, foot, rofi, mako, swaylock,
+  GTK and starship. labwc needs its own `themerc` and menu templated from the
+  same palette; LXQt adds Qt theming, a surface nothing here templates today;
+  XFCE and COSMIC bring their own panels and settings stores that would fight
+  the templates rather than read them.
+- **Session components.** mako, swayidle, the polkit agent and Waybar are bound
+  to `wayland-session@sway.target` on purpose. Each wanted in the other
+  session needs a second `.wants/` symlink and its own check in
+  `checks/session.sh`; Waybar would need a second config, since its `sway/*`
+  modules mean nothing elsewhere.
+- **Keybindings.** 78 bindings (`checks/sway-bindings.sh`), the media-key and volume helpers, and the
+  IPC helpers that talk to `swaymsg` would each be re-expressed in the other
+  compositor's config or left missing there.
+- **Tooling.** `checks/sway-commands.sh`, `checks/sway-bindings.sh`,
+  `tools/shortcuts.sh` and the manual all parse Sway's config. A second
+  compositor is either covered by all of them or is exactly the unchecked
+  configuration this repository's bugs come from.
+
+That is a second desktop's worth of upkeep for a capability Sway already has.
+
+### Alternatives considered
+
+**labwc as a stacking session reusing the existing parts.** The cheapest
+shape by far: wlroots-based like Sway, so Waybar, mako, rofi, foot, swaylock
+and swayidle run under it, and it is isolated by `wayland-session@labwc.target`
+the same way the VM session is isolated today. It is the one to reach for if
+this is ever revisited — but its only gains over floating windows in Sway are
+title-bar buttons and a right-click menu.
+
+**Choosing a desktop at install time** (TASK-99's second half). Moot while
+there is only one desktop worth installing.
+
+**What would reopen this:** someone other than the user regularly using the
+machine, or a run of real work where floating workspaces in Sway were tried
+and found wanting — not the possibility alone.
+
+---
+
 # Guiding principle
 
 When evaluating future changes, prefer the option that best preserves this balance:
